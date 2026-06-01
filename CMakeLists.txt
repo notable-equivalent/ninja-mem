@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 3.15)
 
 include(CheckSymbolExists)
 include(CheckIPOSupported)
+include(FetchContent)
 
 option(NINJA_BUILD_BINARY "Build ninja binary" ON)
 option(NINJA_FORCE_PSELECT "Use pselect() even on platforms that provide ppoll()" OFF)
@@ -122,6 +123,31 @@ set(NINJA_PYTHON "python" CACHE STRING "Python interpreter to use for the browse
 
 check_platform_supports_browse_mode(platform_supports_ninja_browse)
 
+FetchContent_Declare(
+    Corrosion
+    GIT_REPOSITORY https://github.com/corrosion-rs/corrosion.git
+    GIT_TAG v0.6.1
+)
+
+FetchContent_Declare(
+    sysinfo_crate
+    URL "https://crates.io/api/v1/crates/sysinfo/0.39.3/download"
+    URL_HASH SHA256=21d0d938c10fcda3e897e28aaddf4ab462375d411f4378cd63b1c945f69aba96
+	HTTP_HEADER   "User-Agent: CMake-FetchContent"
+)
+
+FetchContent_MakeAvailable(sysinfo_crate Corrosion)
+
+corrosion_import_crate(
+	MANIFEST_PATH ${sysinfo_crate_SOURCE_DIR}/Cargo.toml
+	CRATES sysinfo
+	OVERRIDE_CRATE_TYPE sysinfo=staticlib
+	FEATURES c-interface
+	PROFILE release
+)
+
+target_include_directories(sysinfo INTERFACE ${sysinfo_crate_SOURCE_DIR}/src)
+
 # Core source files all build into ninja library.
 add_library(libninja OBJECT
 	src/build_log.cc
@@ -188,6 +214,8 @@ if("src/getopt.c" IN_LIST _src_ninja)
 	# compiler may build ninja.
 	set_property(SOURCE src/getopt.c PROPERTY LANGUAGE CXX)
 endif()
+
+target_link_libraries(libninja PUBLIC sysinfo)
 
 target_compile_features(libninja PUBLIC cxx_std_17)
 target_compile_features(libninja-re2c PUBLIC cxx_std_17)
@@ -256,7 +284,6 @@ if(BUILD_TESTING)
 
   find_package(GTest)
   if(NOT GTest_FOUND)
-    include(FetchContent)
     FetchContent_Declare(
       googletest
       # GoogleTest v1.17.0 requires at least cmake 3.16, v1.16.0 requires at least cmake 3.13 which

@@ -102,6 +102,9 @@ int GetProcessorCount();
 /// on error.
 double GetLoadAverage();
 
+/// @return the Available memory on the machine.
+size_t GetFreeMemory();
+
 /// a wrapper for getcwd()
 std::string GetWorkingDirectory();
 

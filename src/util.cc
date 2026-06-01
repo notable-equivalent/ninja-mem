@@ -13,6 +13,9 @@
 // limitations under the License.
 
 #include "util.h"
+#include "sysinfo.h"
+#include <climits>
+#include <mutex>
 
 #ifdef __CYGWIN__
 #include <windows.h>
@@ -1063,4 +1066,20 @@ int platformAwareUnlink(const char* filename) {
 	#else
 		return unlink(filename);
 	#endif
+}
+
+size_t GetFreeMemory() {
+  static CSystem system = sysinfo_init();
+  static std::mutex mutex{};
+
+  std::lock_guard<std::mutex> lock{mutex};
+
+  sysinfo_refresh_memory(system);
+  size_t free_memory = sysinfo_free_memory(system);
+
+  size_t cgroup_free_memory = SIZE_MAX;
+  if (sysinfo_cgroup_limits(system, nullptr, &cgroup_free_memory, nullptr, nullptr) && cgroup_free_memory < free_memory)
+    free_memory = cgroup_free_memory;
+
+  return free_memory;
 }

@@ -248,7 +248,8 @@ void Usage(const BuildConfig& config) {
 "  -d MODE  enable debugging (use '-d list' to list modes)\n"
 "  -t TOOL  run a subtool (use '-t list' to list subtools)\n"
 "    terminates toplevel options; further flags are passed to the tool\n"
-"  -w FLAG  adjust warnings (use '-w list' to list warnings)\n",
+"  -w FLAG  adjust warnings (use '-w list' to list warnings)\n"
+"  --keep-free-memory N{unit} the amount of ram required to start a job, in units of G, M, K, or B\n",
           kNinjaVersion, config.parallelism);
 }
 
@@ -1725,19 +1726,37 @@ class DeferGuessParallelism {
   ~DeferGuessParallelism() { Refresh(); }
 };
 
+static inline size_t GetUnitToByteRatio(char unit) {
+  switch (unit) {
+    case 'G':
+    case 'g':
+      return 1000000000ul;
+    case 'M':
+    case 'm':
+      return 1000000ul;
+    case 'K':
+    case 'k':
+      return 1000ul;
+    case 'B':
+      return 1ul;
+  }
+  return 0ul;
+}
+
 /// Parse argv for command-line options.
 /// Returns an exit code, or -1 if Ninja should continue.
 int ReadFlags(int* argc, char*** argv,
               Options* options, BuildConfig* config) {
   DeferGuessParallelism deferGuessParallelism(config);
 
-  enum { OPT_VERSION = 1, OPT_QUIET = 2, OPT_STATUS = 3 };
+  enum { OPT_VERSION = 1, OPT_QUIET = 2, OPT_STATUS = 3, OPT_FREE_MEM = 4 };
   const option kLongOptions[] = {
     { "help", no_argument, NULL, 'h' },
     { "version", no_argument, NULL, OPT_VERSION },
     { "verbose", no_argument, NULL, 'v' },
     { "quiet", no_argument, NULL, OPT_QUIET },
     { "status", required_argument, NULL, OPT_STATUS },
+    { "keep-free-memory", required_argument, NULL, OPT_FREE_MEM},
     { NULL, 0, NULL, 0 }
   };
 
@@ -1806,6 +1825,34 @@ int ReadFlags(int* argc, char*** argv,
       case OPT_STATUS:
         config->progress_status_format = optarg;
         break;
+      case OPT_FREE_MEM: {
+        char * end;
+        long parsed = strtol(optarg, &end, 10);
+        // If the value is negative or there is no unit, return an error
+        if (parsed < 0)
+          Fatal("negative value passed to --keep-free-memory");
+        if (*end == '\0')
+          Fatal("--keep-free-memory requires a unit (G, M, K, or B)");
+
+        // Avoid overflow
+        if (parsed > SIZE_MAX)
+          parsed = SIZE_MAX;
+        size_t value = static_cast<size_t>(parsed);
+
+        size_t multiplier = GetUnitToByteRatio(*end);
+        // If the unit is not exactly one character, or the character is not recognized by
+        // GetUnitToByteRatio, return an error
+        if (*(end + 1) != '\0' || multiplier == 0)
+          Fatal("invalid --keep-free-memory unit '%s'", end);
+
+        // Avoid overflow
+        if (value >= (SIZE_MAX / multiplier))
+          value = SIZE_MAX;
+        else
+          value *= multiplier;
+        config->desired_free_ram = value;
+        break;
+      }
       case 'w':
         if (!WarningEnable(optarg, options))
           return 1;
