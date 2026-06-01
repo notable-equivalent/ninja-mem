@@ -124,15 +124,15 @@ set(NINJA_PYTHON "python" CACHE STRING "Python interpreter to use for the browse
 check_platform_supports_browse_mode(platform_supports_ninja_browse)
 
 FetchContent_Declare(
-    Corrosion
-    GIT_REPOSITORY https://github.com/corrosion-rs/corrosion.git
-    GIT_TAG v0.6.1
+	Corrosion
+	GIT_REPOSITORY https://github.com/corrosion-rs/corrosion.git
+	GIT_TAG v0.6.1
 )
 
 FetchContent_Declare(
-    sysinfo_crate
-    URL "https://crates.io/api/v1/crates/sysinfo/0.39.3/download"
-    URL_HASH SHA256=21d0d938c10fcda3e897e28aaddf4ab462375d411f4378cd63b1c945f69aba96
+	sysinfo_crate
+	URL "https://crates.io/api/v1/crates/sysinfo/0.39.3/download"
+	URL_HASH SHA256=21d0d938c10fcda3e897e28aaddf4ab462375d411f4378cd63b1c945f69aba96
 	HTTP_HEADER   "User-Agent: CMake-FetchContent"
 )
 
